@@ -18,9 +18,14 @@ class VoiceRecorder extends HTMLElement {
   private media: MediaRecorder | null = null;
   private stream: MediaStream | null = null;
   private chunks: Blob[] = [];
+  /** seconds recorded before the last pause */
+  private banked = 0;
+  /** when the current stretch started; 0 while paused */
   private startAt = 0;
   private timer: number | undefined;
+  /** a session is open (recording or paused) */
   private running = false;
+  private paused = false;
   private timerOnly = false;
   private hasSaved = false;
   private hitGoal = false;
@@ -49,6 +54,7 @@ class VoiceRecorder extends HTMLElement {
           </div>
         </div>
         <button type="button" class="btn primary big" data-act="main">● Start recording</button>
+        <button type="button" class="btn ghost" data-act="stop" hidden>■ Stop and save</button>
         <button type="button" class="btn link" data-act="timer">Use the timer only (no recording)</button>
         <p class="rec-msg" role="status"></p>
         <div class="rec-saved" hidden>
@@ -56,7 +62,12 @@ class VoiceRecorder extends HTMLElement {
           <audio controls preload="metadata"></audio>
         </div>
       </div>`;
-    this.querySelector('[data-act="main"]')!.addEventListener('click', () => (this.running ? this.stop() : this.start(false)));
+    this.querySelector('[data-act="main"]')!.addEventListener('click', () => {
+      if (!this.running) this.start(false);
+      else if (this.paused) this.resume();
+      else this.pause();
+    });
+    this.querySelector('[data-act="stop"]')!.addEventListener('click', () => this.stop());
     this.querySelector('[data-act="timer"]')!.addEventListener('click', () => this.start(true));
     this.loadSaved();
   }
@@ -117,14 +128,23 @@ class VoiceRecorder extends HTMLElement {
     }
 
     this.running = true;
+    this.paused = false;
     this.hitGoal = false;
+    this.banked = 0;
     this.startAt = Date.now();
     this.classList.add('is-running');
-    this.classList.remove('is-goal');
-    this.querySelector('[data-act="main"]')!.textContent = '■ Stop';
+    this.classList.remove('is-goal', 'is-paused');
+    this.querySelector('[data-act="main"]')!.textContent = '❚❚ Pause';
+    const stopBtn = this.querySelector<HTMLElement>('[data-act="stop"]')!;
+    stopBtn.textContent = timerOnly ? '■ Stop' : '■ Stop and save';
+    stopBtn.hidden = false;
     this.querySelector<HTMLElement>('[data-act="timer"]')!.hidden = true;
     this.timer = window.setInterval(() => this.tick(), 250);
     this.tick();
+    this.keepAwake();
+  }
+
+  private async keepAwake() {
     try {
       this.lock = await (navigator as any).wakeLock?.request('screen');
     } catch {
@@ -132,8 +152,36 @@ class VoiceRecorder extends HTMLElement {
     }
   }
 
+  private pause() {
+    if (!this.running || this.paused) return;
+    if (this.media?.state === 'recording') this.media.pause();
+    this.banked = this.elapsed();
+    this.startAt = 0;
+    this.paused = true;
+    clearInterval(this.timer);
+    this.lock?.release?.();
+    this.lock = null;
+    this.classList.add('is-paused');
+    this.tick();
+    this.querySelector('[data-act="main"]')!.textContent = '● Continue';
+    this.msg(this.timerOnly ? 'Paused.' : 'Paused. Continue to add to this recording, or stop to save it.');
+  }
+
+  private resume() {
+    if (!this.running || !this.paused) return;
+    if (this.media?.state === 'paused') this.media.resume();
+    this.startAt = Date.now();
+    this.paused = false;
+    this.classList.remove('is-paused');
+    this.querySelector('[data-act="main"]')!.textContent = '❚❚ Pause';
+    this.msg(this.hitGoal ? 'Goal reached. Stop when you finish your sentence.' : '');
+    this.timer = window.setInterval(() => this.tick(), 250);
+    this.tick();
+    this.keepAwake();
+  }
+
   private elapsed(): number {
-    return (Date.now() - this.startAt) / 1000;
+    return this.banked + (this.startAt ? (Date.now() - this.startAt) / 1000 : 0);
   }
 
   private tick() {
@@ -142,7 +190,13 @@ class VoiceRecorder extends HTMLElement {
     const time = this.querySelector('.rec-time')!;
     const state = this.querySelector('.rec-state')!;
     time.textContent = left > 0 ? fmtTime(left) : `+${fmtTime(-left)}`;
-    state.textContent = left > 0 ? (this.timerOnly ? 'Timer running' : 'Recording') : 'Goal reached';
+    state.textContent = this.paused
+      ? 'Paused'
+      : left > 0
+        ? this.timerOnly
+          ? 'Timer running'
+          : 'Recording'
+        : 'Goal reached';
     const bar = this.querySelector<SVGCircleElement>('.rec-bar')!;
     bar.style.strokeDashoffset = String(C * (1 - Math.min(1, t / this.goal)));
     if (left <= 0 && !this.hitGoal) {
@@ -155,15 +209,20 @@ class VoiceRecorder extends HTMLElement {
 
   private stop() {
     if (!this.running) return;
+    // Freeze the clock so the saved length does not include time after Stop.
+    this.banked = this.elapsed();
+    this.startAt = 0;
     this.running = false;
+    this.paused = false;
     clearInterval(this.timer);
     this.lock?.release?.();
     this.lock = null;
-    this.classList.remove('is-running');
+    this.classList.remove('is-running', 'is-paused');
     this.querySelector('.rec-state')!.textContent = 'Stopped';
+    this.querySelector<HTMLElement>('[data-act="stop"]')!.hidden = true;
     this.querySelector<HTMLElement>('[data-act="timer"]')!.hidden = false;
+    this.querySelector('[data-act="main"]')!.textContent = this.hasSaved ? '● Record again' : '● Start recording';
     if (this.timerOnly) {
-      this.querySelector('[data-act="main"]')!.textContent = this.hasSaved ? '● Record again' : '● Start recording';
       this.dispatchEvent(new CustomEvent('recorded', { bubbles: true, detail: { saved: false } }));
       return;
     }

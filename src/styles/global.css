@@ -844,6 +844,11 @@ voice-recorder.is-running .rec-state::before {
   animation: pulse 1.2s ease-in-out infinite;
 }
 
+voice-recorder.is-paused .rec-state::before {
+  background: var(--muted);
+  animation: none;
+}
+
 voice-recorder.is-goal .rec-time {
   color: var(--green);
 }
