@@ -1,0 +1,170 @@
+---
+import Base from '../../layouts/Base.astro';
+import { TOTAL_DAYS, getLesson, lessons, type Lesson } from '../../data/lessons';
+
+export function getStaticPaths() {
+  return lessons.map((lesson) => ({ params: { n: String(lesson.day) }, props: { lesson } }));
+}
+
+interface Props {
+  lesson: Lesson;
+}
+const { lesson } = Astro.props;
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const n = lesson.day;
+const isReview = lesson.type === 'review';
+const isFinal = n === TOTAL_DAYS;
+
+// Warm-up: yesterday's sentences, one time each.
+const prev = getLesson(n - 1);
+const warm = !isReview && prev?.type === 'lesson' ? prev.sentences!.map((text) => ({ text })) : null;
+
+// Lesson days: today's 5 sentences.
+const drill = (lesson.sentences || []).map((text) => ({ text }));
+
+// Review days: every sentence from the week. Final day: one sentence from every lesson.
+const hint = (l: Lesson) => `Day ${l.day} · ${l.short}`;
+const reviewItems = !isReview
+  ? []
+  : isFinal
+    ? lessons.filter((l) => l.type === 'lesson').map((l) => ({ text: l.sentences![0], hint: hint(l) }))
+    : lesson.covers!.flatMap((d) => {
+        const l = getLesson(d)!;
+        return l.sentences!.map((text) => ({ text, hint: hint(l) }));
+      });
+---
+
+<Base title={`Day ${n}: ${lesson.title}`} focus>
+  <article data-day={n} data-total={TOTAL_DAYS}>
+    <header class="lesson-head">
+      <p class="eyebrow">Day {n} of {TOTAL_DAYS} · Week {lesson.week}</p>
+      <h1>{lesson.title}</h1>
+      <div class="pills" role="tablist" aria-label="Steps"></div>
+    </header>
+
+    {
+      warm && (
+        <section data-step="Warm-up" data-time="1 min">
+          <p class="how">Say yesterday's 5 sentences one time each.</p>
+          <div class="card">
+            <sentence-drill data-items={JSON.stringify(warm)} data-reps="1" data-hide="99" data-key={`d${n}-warm`} />
+          </div>
+        </section>
+      )
+    }
+
+    {
+      !isReview && (
+        <>
+          <section data-step="Rule" data-time="1 min">
+            <p class="how">Read the rule out loud.</p>
+            <div class="card glow-card stack">
+              <p class="rule">{lesson.rule}</p>
+              <button type="button" class="btn ghost small listen-btn" data-listen={lesson.rule}>
+                🔊 Listen
+              </button>
+            </div>
+          </section>
+
+          <section data-step="Drill" data-time="6 min">
+            <p class="how">
+              Say each sentence 5 times, out loud. Tap the button after each time. Times 4 and 5 are from memory.
+            </p>
+            <div class="card">
+              <sentence-drill data-items={JSON.stringify(drill)} data-reps="5" data-hide="4" data-key={`d${n}-drill`} />
+            </div>
+          </section>
+
+          <section data-step="Swap drill" data-time="5 min">
+            <p class="how">Keep the pattern, change the words. Make 10 new sentences out loud, fast, without stopping.</p>
+            <div class="stack">
+              <div>
+                {lesson.swap!.map((p) => (
+                  <p class="pattern">{p}</p>
+                ))}
+              </div>
+              <div class="card">
+                <count-down data-minutes="5" />
+              </div>
+            </div>
+          </section>
+        </>
+      )
+    }
+
+    {
+      isReview && (
+        <section data-step="Sentences" data-time={isFinal ? '8 min' : '8 min'}>
+          <p class="how">
+            {isFinal
+              ? 'One sentence from every day. Try to say each one from memory. Tap Show if you need help.'
+              : "Say every sentence from this week one time. Try without looking. Tap Show if you need help."}
+          </p>
+          <div class="card">
+            <sentence-drill data-items={JSON.stringify(reviewItems)} data-reps="1" data-hide="1" data-key={`d${n}-review`} />
+          </div>
+        </section>
+      )
+    }
+
+    <section data-step="Speak" data-time="15 min">
+      <p class="how">Speak for 15 minutes. Do not stop to fix mistakes. Keep talking.</p>
+      <div class="stack">
+        <div class="card">
+          <p class="eyebrow">Your topic</p>
+          <p class="topic" style="margin-top:8px">{lesson.topic}</p>
+        </div>
+        <div class="card">
+          <voice-recorder data-key={`day-${n}`} data-minutes="15" />
+        </div>
+        {
+          !isReview && (
+            <div class="card">
+              <tap-counter data-day={n} data-goal="10" />
+            </div>
+          )
+        }
+      </div>
+    </section>
+
+    <section data-step="Listen back" data-time="2 min">
+      <p class="how">
+        {isReview ? lesson.check : 'Listen to 2 minutes of your recording. Find one mistake. Say the correct sentence 3 times.'}
+      </p>
+      <div class="stack">
+        <div class="card">
+          <p class="eyebrow">Today's recording</p>
+          <div data-playback={`day-${n}`} style="margin-top:12px"></div>
+        </div>
+        {
+          isFinal && (
+            <div class="card">
+              <p class="eyebrow">Your Day 0 recording</p>
+              <div data-playback="day-0" style="margin-top:12px" />
+            </div>
+          )
+        }
+      </div>
+    </section>
+
+    <section class="card finished" data-finished hidden>
+      <div class="check-badge">✓</div>
+      <h2>Day {n} done.</h2>
+      <p class="muted">
+        {isFinal ? 'You finished the plan. Well done.' : 'Come back tomorrow for the next grammar point.'}
+      </p>
+      <a class="btn primary big" href={isFinal ? `${base}progress/` : base}>{isFinal ? 'See my progress' : 'Back to home'}</a>
+    </section>
+
+    <div class="step-nav">
+      <div class="step-nav-inner">
+        <button type="button" class="btn ghost" data-nav="prev">Back</button>
+        <button type="button" class="btn primary" data-nav="next">Next</button>
+      </div>
+    </div>
+  </article>
+
+  <script>
+    import '../../scripts/day.ts';
+  </script>
+</Base>

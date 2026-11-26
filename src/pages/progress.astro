@@ -1,0 +1,63 @@
+---
+import Base from '../layouts/Base.astro';
+import { lessons, weeks } from '../data/lessons';
+
+const meta = lessons.map(({ day, title, week }) => ({ day, title, week }));
+---
+
+<Base title="Progress" active="progress">
+  <div class="stack-lg">
+    <section>
+      <p class="eyebrow">Your progress</p>
+      <h1><span data-s="done">0</span> of 35 days</h1>
+      <div class="bar" style="margin-top:18px"><i id="overall"></i></div>
+    </section>
+
+    <section class="stats">
+      <div class="stat"><b data-s="streak">0</b><span>day streak</span></div>
+      <div class="stat"><b data-s="recs">0</b><span>recordings</span></div>
+      <div class="stat"><b data-s="mins">0</b><span>minutes spoken</span></div>
+    </section>
+
+    <section class="card">
+      <h3>By week</h3>
+      <div class="week-bars" style="margin-top:14px">
+        {
+          weeks.map((w) => (
+            <div class="week-bar-row">
+              <span>Week {w.n}</span>
+              <div class="bar"><i data-week={w.n} /></div>
+              <span data-week-count={w.n}>0/7</span>
+            </div>
+          ))
+        }
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>Day 0 and Day 35</h3>
+      <p class="muted" style="margin:6px 0 16px">Listen to both. Count the mistakes in the first 3 minutes of each.</p>
+      <div class="compare">
+        <div><h3>Day 0</h3><div data-compare="day-0"><p class="empty">Not recorded yet.</p></div></div>
+        <div><h3>Day 35</h3><div data-compare="day-35"><p class="empty">Not recorded yet.</p></div></div>
+      </div>
+    </section>
+
+    <section class="card">
+      <h3>All recordings</h3>
+      <p class="muted" style="margin:6px 0 16px">Saved on this device only. Download the ones you want to keep.</p>
+      <div id="rec-list"><p class="empty">No recordings yet.</p></div>
+    </section>
+
+    <section class="card">
+      <h3>Start again</h3>
+      <p class="muted" style="margin:6px 0 16px">This removes your progress and all recordings from this device.</p>
+      <button type="button" class="btn danger" id="reset">Reset everything</button>
+    </section>
+  </div>
+
+  <script type="application/json" id="meta" set:html={JSON.stringify(meta)} />
+  <script>
+    import '../scripts/progress.ts';
+  </script>
+</Base>

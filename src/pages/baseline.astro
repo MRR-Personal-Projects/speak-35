@@ -1,0 +1,30 @@
+---
+import Base from '../layouts/Base.astro';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<Base title="Day 0">
+  <div class="stack-lg">
+    <section>
+      <p class="eyebrow">Before you start</p>
+      <h1>Day 0 recording</h1>
+      <p class="muted" style="margin-top:12px">
+        Talk about your work for 3 minutes. Do not stop and do not fix mistakes. You will listen to this again on Day 35.
+      </p>
+    </section>
+
+    <section class="card">
+      <voice-recorder data-key="day-0" data-minutes="3"></voice-recorder>
+    </section>
+
+    <a class="btn primary big" href={base}>Go to today's lesson</a>
+  </div>
+
+  <script>
+    import '../scripts/recorder.ts';
+    import { dateKey, update } from '../scripts/store';
+
+    document.addEventListener('recorded', () => update((s) => (s.baseline = dateKey())));
+  </script>
+</Base>

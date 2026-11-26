@@ -1,0 +1,57 @@
+---
+import Base from '../layouts/Base.astro';
+import { lessons } from '../data/lessons';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+const meta = lessons.map(({ day, title, type, week }) => ({ day, title, type, week }));
+const first = lessons[0];
+---
+
+<Base active="today">
+  <div class="stack-lg">
+    <section class="hero">
+      <p class="eyebrow">35 days · 30 minutes a day</p>
+      <h1>Speak English <span class="grad">with confidence.</span></h1>
+      <p>One grammar point a day. Say it out loud until your mouth knows it.</p>
+    </section>
+
+    <section class="card glow-card today-card">
+      <p class="eyebrow" data-t="eyebrow">Today · Day 1 of 35</p>
+      <h2 data-t="title">{first.title}</h2>
+      <p class="muted" data-t="sub">Week 1 · about 30 minutes</p>
+      <a class="btn primary big" data-t="cta" href={`${base}day/1/`}>Start Day 1</a>
+      <a class="btn link" data-t="alt" href="#" hidden></a>
+    </section>
+
+    <section class="card" id="baseline-card" hidden>
+      <div class="stack">
+        <p class="eyebrow">Before you start</p>
+        <h3>Record your Day 0</h3>
+        <p class="muted">Talk about your work for 3 minutes. On Day 35 you will listen to it again and hear the change.</p>
+        <a class="btn ghost" href={`${base}baseline/`}>Record Day 0</a>
+      </div>
+    </section>
+
+    <section class="stats" aria-label="Your progress">
+      <div class="stat"><b data-s="streak">0</b><span>day streak</span></div>
+      <div class="stat"><b data-s="done">0</b><span>days done</span></div>
+      <div class="stat"><b data-s="left">35</b><span>days left</span></div>
+    </section>
+
+    <section class="card">
+      <h3>The daily routine</h3>
+      <ol class="routine" style="margin-top:10px">
+        <li><span>Read the rule out loud</span><small>1 min</small></li>
+        <li><span>Say each sentence 5 times</span><small>6 min</small></li>
+        <li><span>Swap drill: make new sentences</span><small>5 min</small></li>
+        <li><span>Speak on the topic and record</span><small>15 min</small></li>
+        <li><span>Listen back and fix one mistake</span><small>2 min</small></li>
+      </ol>
+    </section>
+  </div>
+
+  <script type="application/json" id="meta" set:html={JSON.stringify(meta)} />
+  <script>
+    import '../scripts/home.ts';
+  </script>
+</Base>

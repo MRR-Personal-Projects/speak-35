@@ -1,0 +1,62 @@
+---
+import Base from '../layouts/Base.astro';
+import { lessons, weeks } from '../data/lessons';
+
+const base = import.meta.env.BASE_URL.replace(/\/?$/, '/');
+---
+
+<Base title="All days" active="days">
+  <div class="stack-lg">
+    <section>
+      <p class="eyebrow">The full plan</p>
+      <h1>All 35 days</h1>
+    </section>
+
+    {
+      weeks.map((w) => (
+        <section>
+          <div class="week-head">
+            <h2>Week {w.n}</h2>
+            <span class="muted">{w.name}</span>
+          </div>
+          <div class="day-list">
+            {lessons
+              .filter((l) => l.week === w.n)
+              .map((l) => (
+                <a class="day-item" href={`${base}day/${l.day}/`} data-day={l.day}>
+                  <span class="day-num">{l.day}</span>
+                  <span>
+                    <span class="day-title">{l.title}</span>
+                    <br />
+                    <span class="day-sub">{l.type === 'review' ? 'Review day' : 'Grammar + 15 min speaking'}</span>
+                  </span>
+                  <span class="day-mark" />
+                </a>
+              ))}
+          </div>
+        </section>
+      ))
+    }
+  </div>
+
+  <script>
+    import { currentDay, load } from '../scripts/store';
+
+    const s = load();
+    const cur = currentDay(s);
+    document.querySelectorAll<HTMLElement>('.day-item').forEach((el) => {
+      const n = Number(el.dataset.day);
+      const mark = el.querySelector('.day-mark')!;
+      if (s.done[n]) {
+        el.classList.add('is-done');
+        mark.textContent = '✓ Done';
+      } else if (n === cur) {
+        el.classList.add('is-current');
+        mark.textContent = 'Today';
+      } else {
+        el.classList.add('is-later');
+      }
+    });
+    document.querySelector('.is-current')?.scrollIntoView({ block: 'center' });
+  </script>
+</Base>
